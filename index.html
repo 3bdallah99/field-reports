@@ -118,7 +118,6 @@ details.manual summary { font-size: 13px; font-weight: 700; color: #475569; curs
 .card-num { font-size: 13.5px; font-weight: 800; color: #b48227; }
 .card-pipe { color: #cbd5e1; font-weight: 400; }
 .card-name { font-size: 13px; font-weight: 800; color: #0f172a; }
-.card-status { font-size: 10.5px; color: #b48227; font-weight: 700; text-align: left; }
 .card-body { padding: 7px 12px; }
 .card-row { display: flex; font-size: 10.2px; line-height: 1.5; margin-bottom: 3.5px; }
 .card-row:last-child { margin-bottom: 0; }
@@ -210,12 +209,12 @@ const DEF_SETTINGS = {
   rep: 'أيمن جمال عبدالله', role: 'مندوب مبيعات',
   repPhone: '0568847843', techPhone: '0568674178', pricer: 'محمد طه',
   web: 'info@khgroupco.com • khgroupco.com', addr: 'الرياض • العباسية • حي المشاعل',
-  dept: '| إدارة المبيعات', reportTitle: 'التقرير الميداني', perPage: '3'
+  dept: '| إدارة المبيعات', reportTitle: 'التقرير الميداني'
 };
 const SETTING_LABELS = {
   rep: 'اسم المندوب', role: 'المسمى الوظيفي', repPhone: 'جوال المندوب', techPhone: 'جوال المكتب الفني',
   pricer: 'مهندس التسعير (اللي بيعمل عروض الأسعار)', web: 'الإيميل والموقع', addr: 'العنوان',
-  dept: 'اسم الإدارة (أعلى الصفحة)', reportTitle: 'عنوان التقرير', perPage: 'أقصى عدد زيارات في الصفحة'
+  dept: 'اسم الإدارة (أعلى الصفحة)', reportTitle: 'عنوان التقرير'
 };
 
 /* ---------- visit types: pick one, fill a few boxes, the formal text is written automatically ---------- */
@@ -239,15 +238,15 @@ const Q_LABELS = {
 };
 const Q_PH = { company: 'مثال: شركة أركان العز للمقاولات', district: 'مثال: حي الصفا - شارع أسد السنة', name: 'مثال: أحمد', phone: '05xxxxxxxx', note: 'اكتبها بالطريقة اللي تريحك' };
 const TEXT_FIELDS = [
-  ['title','اسم المشروع / العميل','input'], ['status','الحالة','input'], ['location','الموقع / المقاول','input'],
-  ['contacts','جهات التواصل','input'], ['done','ما تم إنجازه','textarea'], ['next','الخطوة التالية','textarea'], ['followup','موعد المتابعة','input'],
+  ['title','اسم المشروع / العميل','input'], ['location','الموقع / المقاول','input'],
+  ['contacts','جهات التواصل','input'], ['done','ما تم إنجازه','textarea'], ['followup','موعد المتابعة','input'],
 ];
 
 const $ = id => document.getElementById(id);
 const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
 const dateLabel = iso => { const [y,m,d] = iso.split('-').map(Number); return `${d} ${MONTHS[m-1]} ${y}`; };
 const newQ = () => ({ type: '', kind: '', company: '', district: '', role: '', name: '', phone: '', call: '', via: '', note: '' });
-const emptyVisit = () => ({ title:'', status:'', location:'', contacts:'', done:'', next:'', followup:'', q: newQ(), custom: {} });
+const emptyVisit = () => ({ title:'', location:'', contacts:'', done:'', followup:'', q: newQ(), custom: {} });
 
 function load() {
   let d = null;
@@ -294,13 +293,10 @@ function gen(v) {
   out.contacts = q.phone ? `${Pc} — جوال: ${q.phone}` : Pc;
 
   if (t === 'card') {
-    out.status = 'تسليم كارت المصنع - متابعة الموقع';
     out.done = `زيارة موقع المشروع ومقابلة ${P}، وتم تسليمه كارت المصنع لإيصاله إلى المسؤول للتواصل معنا.`;
-    out.next = 'متابعة الموقع بصفة مستمرة لمقابلة المسؤول مباشرة.';
     out.followup = 'متابعة دورية للموقع';
     if (!q.phone) out.contacts = `${Pc} (تم تسليمه كارت المصنع).`;
   } else if (t === 'phone' || t === 'sign') {
-    out.status = answered ? 'إرسال البروفايل - بانتظار الرد' : `إرسال البروفايل - بانتظار رد ${role}`;
     if (t === 'sign') {
       out.done = 'زيارة موقع المشروع ولم يتواجد أي مسؤول، وتم أخذ رقم المقاول من لوحة المشروع والاتصال به' + callTail;
       out.contacts = `المقاول${q.company ? ': ' + q.company : ''}${q.phone ? ' — جوال: ' + q.phone : ''} (من لوحة المشروع).`;
@@ -310,24 +306,17 @@ function gen(v) {
       if (via !== 'مباشرة') out.contacts += ` (عن طريق ${via})`;
       out.contacts += '.';
     }
-    out.next = answered ? `متابعة ${P} لمعرفة رده وتحديد موعد المعاينة.` : `معاودة الاتصال ${bi(P)} ومتابعة الموقع بصفة مستمرة.`;
     out.followup = 'متابعة هاتفية مستمرة';
   } else if (t === 'meet') {
-    out.status = 'مقابلة وعرض قطاعات المصنع';
     out.done = `مقابلة ${P} بالموقع و**عرض قطاعات المصنع عليه**، وتم إرسال البروفايل التعريفي للمصنع.`;
-    out.next = `متابعة ${P} بصفة مستمرة لمعرفة رأيه وتحديد موعد المعاينة.`;
     out.followup = 'متابعة هاتفية مستمرة';
     out.contacts += ' (مقابلة مباشرة بالموقع).';
   } else if (t === 'measure') {
-    out.status = 'المقاسات مرفوعة - بانتظار عرض السعر';
     out.done = `المتابعة مع ${P} والحضور إلى الموقع بناءً على طلبه، و**تم الانتهاء من رفع المقاسات بالكامل**، وجارٍ انتظار عرض السعر من المهندس ${pr}.`;
-    out.next = `متابعة إصدار عرض السعر من المهندس ${pr} وتقديمه للعميل للاعتماد.`;
     out.followup = 'عاجل لمتابعة عرض السعر';
     out.contacts += ` | متابعة التسعير: م/ ${pr}.`;
   } else if (t === 'approved') {
-    out.status = 'المشروع معتمد - فرصة في المشاريع القادمة';
     out.done = `التواصل مع ${P}، وأفاد بأن المشروع الحالي معتمد، وتم إرسال البروفايل التعريفي **للتعاون في المشاريع القادمة**.`;
-    out.next = `متابعة ${P} بصفة مستمرة للمشاريع القادمة.`;
     out.followup = 'متابعة هاتفية مستمرة';
     out.contacts += '.';
   }
@@ -398,7 +387,7 @@ function textFields(v, i) {
     </div>`).join('');
 }
 function genPreview(v) {
-  return `<b>${esc(plain(v.title)) || '—'}</b> — <span style="color:#b48227">${esc(v.status)}</span><br>${esc(plain(v.done))}<br><b>الخطوة التالية:</b> ${esc(v.next)}`;
+  return `<b>${esc(plain(v.title)) || '—'}</b><br>${esc(plain(v.done))}`;
 }
 function visitHTML(v, i) {
   const q = v.q, T = TYPES[q.type];
@@ -417,7 +406,7 @@ function visitHTML(v, i) {
   return `<div class="visit ${openI === i ? 'open' : ''}" id="visit${i}">
     <div class="visit-head" data-toggle="${i}">
       <span class="num">${String(i + 1).padStart(2, '0')}</span>
-      <span class="t"><b>${esc(plain(v.title)) || 'زيارة جديدة'}</b><small>${esc(v.status) || (q.type ? '' : 'اختار نوع الزيارة')}</small></span>
+      <span class="t"><b>${esc(plain(v.title)) || 'زيارة جديدة'}</b><small>${q.type ? TYPES[q.type].label : 'اختار نوع الزيارة'}</small></span>
       <span class="arrow">▼</span>
     </div>
     <div class="visit-body">${body}
@@ -440,7 +429,6 @@ function refreshVisitLive(i) {   // update texts of one visit without rebuilding
   const v = cur().visits[i], el = $('visit' + i);
   if (!el) return;
   el.querySelector('.t b').textContent = plain(v.title) || 'زيارة جديدة';
-  el.querySelector('.t small').textContent = v.status;
   const g = $('gen' + i); if (g) g.innerHTML = genPreview(v);
   el.querySelectorAll('[data-f]').forEach(inp => { if (document.activeElement !== inp) inp.value = v[inp.dataset.f]; });
 }
@@ -468,13 +456,11 @@ function cardHTML(v, n) {
   return `<div class="card">
     <div class="card-header">
       <div class="card-title-group"><span class="card-num">${String(n).padStart(2,'0')}</span><span class="card-pipe">|</span><span class="card-name">${fmt(v.title) || '—'}</span></div>
-      <div class="card-status">${fmt(v.status)}</div>
     </div>
     <div class="card-body">
       <div class="card-row"><div class="row-label">الموقع/المقاول:</div><div class="row-content">${v.location ? `<span class="highlight">${fmt(v.location)}</span>` : '—'}</div></div>
       <div class="card-row"><div class="row-label">جهات التواصل:</div><div class="row-content">${fmt(v.contacts) || '—'}</div></div>
       <div class="card-row"><div class="row-label">ما تــــم إنجـــــازه:</div><div class="row-content">${fmt(v.done) || '—'}</div></div>
-      <div class="card-row"><div class="row-label">الخطوة التالية:</div><div class="row-content">${fmt(v.next) || '—'}</div></div>
       <div class="card-row"><div class="row-label">تنسيق المتابعة:</div><div class="row-content">مسؤول المتابعة: ${esc(s.rep)} | الموعد: <span class="dotted">${fmt(v.followup) || '—'}</span></div></div>
     </div>
   </div>`;
@@ -512,11 +498,10 @@ function renderPreview() {
   let page = newPage(true), info = { el: page, from: 1, to: 0 };
   pages.push(info);
   const warnings = [];
-  const maxPer = Math.max(1, parseInt(db.settings.perPage) || 3);
   visits.forEach((v, i) => {
     const cont = page.querySelector('.cards-container');
     cont.insertAdjacentHTML('beforeend', cardHTML(v, i + 1));
-    if ((overflows(page) || info.to - info.from + 1 >= maxPer) && info.to >= info.from) {
+    if (overflows(page) && info.to >= info.from) {   // fill the page first, move on only when the card doesn't fit
       cont.lastElementChild.remove();
       page = newPage(false); info = { el: page, from: i + 1, to: 0 }; pages.push(info);
       page.querySelector('.cards-container').insertAdjacentHTML('beforeend', cardHTML(v, i + 1));
