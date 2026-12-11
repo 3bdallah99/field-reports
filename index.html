@@ -128,14 +128,15 @@ details.manual summary { font-size: 13px; font-weight: 700; color: #475569; curs
 .red-bold { color: #dc2626; font-weight: 700; }
 .dotted { border-bottom: 1px dotted #94a3b8; }
 .footer-stripe { height: 2px; background: #b48227; margin: auto -16mm 6px -16mm; }
-.footer { padding-top: 2px; display: flex; justify-content: space-between; align-items: flex-end; font-size: 9.5px; color: #64748b; margin-bottom: 2px; }
-.rep-name { font-weight: 700; color: #1e293b; }
-.rep-phone { color: #64748b; font-size: 9px; }
+.footer { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding-top: 2px; margin-bottom: 2px; color: #64748b; }
+.footer-col { line-height: 1.55; white-space: nowrap; }
+.footer .f1 { font-size: 9.5px; font-weight: 700; color: #1e293b; }
+.footer .f2 { font-size: 9px; color: #64748b; }
+.footer-right { text-align: right; }
 .footer-center { text-align: center; }
-.company-web { font-weight: 600; color: #1e293b; direction: ltr; }
-.company-addr { color: #64748b; font-size: 9px; }
-.footer-left { font-size: 10.5px; color: #64748b; }
-.page-num { color: #b48227; font-weight: 700; direction: ltr; display: inline-block; }
+.footer-left { text-align: left; }
+.footer .num { font-weight: 700; color: #1e293b; }
+.page-num { color: #b48227; font-weight: 700; }
 
 /* ================= Print: only the report pages ================= */
 @media print {
@@ -206,13 +207,13 @@ const LOGO = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAfkAAACCCAIAAADKRiYF
 const KEY = 'field_reports_v1';
 const MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 const DEF_SETTINGS = {
-  rep: 'أيمن جمال عبدالله', role: 'مندوب مبيعات',
+  rep: 'أيمن جمال عبدالله', role: 'مندوب المبيعات',
   repPhone: '0568847843', techPhone: '0568674178', pricer: 'محمد طه',
   web: 'info@khgroupco.com • khgroupco.com', addr: 'الرياض • العباسية • حي المشاعل',
   dept: '| إدارة المبيعات', reportTitle: 'التقرير الميداني'
 };
 const SETTING_LABELS = {
-  rep: 'اسم المندوب', role: 'المسمى الوظيفي', repPhone: 'جوال المندوب', techPhone: 'جوال المكتب الفني',
+  rep: 'اسم المندوب', role: 'المسمى الوظيفي', repPhone: 'جوال المندوب', techPhone: 'رقم مكتب المبيعات',
   pricer: 'مهندس التسعير (اللي بيعمل عروض الأسعار)', web: 'الإيميل والموقع', addr: 'العنوان',
   dept: 'اسم الإدارة (أعلى الصفحة)', reportTitle: 'عنوان التقرير'
 };
@@ -238,15 +239,15 @@ const Q_LABELS = {
 };
 const Q_PH = { company: 'مثال: شركة أركان العز للمقاولات', district: 'مثال: حي الصفا - شارع أسد السنة', name: 'مثال: أحمد', phone: '05xxxxxxxx', note: 'اكتبها بالطريقة اللي تريحك' };
 const TEXT_FIELDS = [
-  ['title','اسم المشروع / العميل','input'], ['location','الموقع / المقاول','input'],
-  ['contacts','جهات التواصل','input'], ['done','ما تم إنجازه','textarea'], ['followup','موعد المتابعة','input'],
+  ['title','اسم المشروع / العميل','input'], ['done','ما تم إنجازه','textarea'], ['followup','موعد المتابعة','input'],
+  ['party','العميل / المقاول','input'], ['contacts','جهة التواصل','input'], ['address','العنوان','input'],
 ];
 
 const $ = id => document.getElementById(id);
 const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
 const dateLabel = iso => { const [y,m,d] = iso.split('-').map(Number); return `${d} ${MONTHS[m-1]} ${y}`; };
 const newQ = () => ({ type: '', kind: '', company: '', district: '', role: '', name: '', phone: '', call: '', via: '', note: '' });
-const emptyVisit = () => ({ title:'', location:'', contacts:'', done:'', followup:'', q: newQ(), custom: {} });
+const emptyVisit = () => ({ title:'', party:'', address:'', contacts:'', done:'', followup:'', q: newQ(), custom: {} });
 
 function load() {
   let d = null;
@@ -254,11 +255,24 @@ function load() {
   d = d ? { settings: { ...DEF_SETTINGS, ...d.settings }, reports: d.reports || {}, current: d.current || today() }
         : { settings: { ...DEF_SETTINGS }, reports: {}, current: today() };
   Object.values(d.reports).forEach(migrate);
+  if (d.settings.role === 'مندوب مبيعات') d.settings.role = DEF_SETTINGS.role;
   return d;
 }
 function migrate(r) {  // older visits (written as text) become "free" visits
   r.summary = r.summary || '';
-  r.visits = (r.visits || []).map(v => ({ ...emptyVisit(), ...v, q: v.q || { ...newQ(), type: 'free' }, custom: v.custom || {} }));
+  r.visits = (r.visits || []).map(v => {
+    v = { ...emptyVisit(), ...v, q: v.q || { ...newQ(), type: 'free' }, custom: v.custom || {} };
+    if (v.location && !v.party && !v.address) splitLocation(v);
+    delete v.location;
+    return v;
+  });
+}
+function splitLocation(v) {   // old "الموقع / المقاول" text → العنوان + العميل/المقاول
+  const parts = v.location.replace(/\.$/, '').split('؛').map(x => x.trim()).filter(Boolean);
+  const isParty = x => /^(المقاول|العميل)\s*:/.test(x), isPerson = x => /^[^:]{1,15}:/.test(x);
+  v.party = parts.filter(isParty).join('؛ ');
+  v.address = parts.filter(x => !isPerson(x)).join('؛ ');
+  if (v.custom.location) { v.custom.party = v.custom.address = true; delete v.custom.location; }
 }
 let db = load();
 let openI = -1;
@@ -288,8 +302,8 @@ function gen(v) {
     : ` (${callTxt})، وتم إرسال البروفايل التعريفي للمصنع عبر الواتساب.`;
   const out = {};
   out.title = `مشروع ${kind}` + (who ? ` — ${who}` : '');
-  const locParts = [district, q.company ? `المقاول: ${q.company}` : (isClient && q.name ? `العميل: ${q.name}` : '')].filter(Boolean);
-  out.location = locParts.length ? locParts.join('؛ ') + '.' : '';
+  out.party = q.company ? `المقاول: ${q.company}` : (isClient && q.name ? `العميل: ${q.name}` : '');
+  out.address = district;
   out.contacts = q.phone ? `${Pc} — جوال: ${q.phone}` : Pc;
 
   if (t === 'card') {
@@ -331,7 +345,7 @@ const whoOf = v => (v.title.split(' — ')[1] || v.title).trim();
 function autoSummary() {
   const r = cur(), vs = r.visits.filter(v => v.title.trim()), n = vs.length, pr = db.settings.pricer;
   if (!n) return '';
-  const districts = [...new Set(vs.map(v => (v.q.type !== 'free' ? v.q.district : v.location).split(/ - |؛|،|\./)[0].trim()).filter(Boolean))].slice(0, 5);
+  const districts = [...new Set(vs.map(v => (v.q.type !== 'free' ? v.q.district : v.address).split(/ - |؛|،|\./)[0].trim()).filter(Boolean))].slice(0, 5);
   const of = t => vs.filter(v => v.q.type === t);
   let s = `شملت الجولة الميدانية ليوم ${dateLabel(db.current)} ${COUNT_WORDS[n] || n + ' زيارة'} ومتابعات${districts.length ? ' في ' + (districts.length > 1 ? 'أحياء ' + joinAr(districts.map(d => d.replace(/^حي /, ''))) : districts[0]) : ''}.`;
   const highlights = [];
@@ -458,10 +472,11 @@ function cardHTML(v, n) {
       <div class="card-title-group"><span class="card-num">${String(n).padStart(2,'0')}</span><span class="card-pipe">|</span><span class="card-name">${fmt(v.title) || '—'}</span></div>
     </div>
     <div class="card-body">
-      <div class="card-row"><div class="row-label">الموقع/المقاول:</div><div class="row-content">${v.location ? `<span class="highlight">${fmt(v.location)}</span>` : '—'}</div></div>
-      <div class="card-row"><div class="row-label">جهات التواصل:</div><div class="row-content">${fmt(v.contacts) || '—'}</div></div>
       <div class="card-row"><div class="row-label">ما تــــم إنجـــــازه:</div><div class="row-content">${fmt(v.done) || '—'}</div></div>
       <div class="card-row"><div class="row-label">تنسيق المتابعة:</div><div class="row-content">مسؤول المتابعة: ${esc(s.rep)} | الموعد: <span class="dotted">${fmt(v.followup) || '—'}</span></div></div>
+      <div class="card-row"><div class="row-label">العميل/المقاول:</div><div class="row-content">${fmt(v.party) || '—'}</div></div>
+      <div class="card-row"><div class="row-label">جهة التواصل:</div><div class="row-content">${fmt(v.contacts) || '—'}</div></div>
+      <div class="card-row"><div class="row-label">العنوان:</div><div class="row-content">${v.address ? `<span class="highlight">${fmt(v.address)}</span>` : '—'}</div></div>
     </div>
   </div>`;
 }
@@ -480,9 +495,9 @@ function newPage(withSummary) {
     <div class="cards-container"></div>
     <div class="footer-stripe"></div>
     <div class="footer">
-      <div class="footer-right"><div class="rep-name">${esc(s.rep)} - ${esc(s.role)}</div><div class="rep-phone">${esc(s.repPhone)} | المكتب الفني: ${esc(s.techPhone)}</div></div>
-      <div class="footer-center"><div class="company-web">${esc(s.web)}</div><div class="company-addr">${esc(s.addr)}</div></div>
-      <div class="footer-left"><span dir="ltr" class="page-num"></span> <span class="pipe-sep">|</span></div>
+      <div class="footer-col footer-right"><div class="f1">${esc(s.role)}: ${esc(s.rep)}</div><div class="f2">الجوال: <bdi dir="ltr" class="num">${esc(s.repPhone)}</bdi></div></div>
+      <div class="footer-col footer-center"><div class="f1" dir="ltr">${esc(s.web)}</div><div class="f2">${esc(s.addr)}</div></div>
+      <div class="footer-col footer-left"><div class="f1">مكتب المبيعات: <bdi dir="ltr" class="num">${esc(s.techPhone)}</bdi></div><div class="f2">صفحة <bdi dir="ltr" class="page-num"></bdi></div></div>
     </div>`;
   $('pages').appendChild(el);
   return el;
@@ -559,7 +574,7 @@ document.addEventListener('change', e => {
     if (prev && prev.q) {
       let changed = false;
       ['district', 'name', 'phone', 'kind'].forEach(f => { if (!v.q[f] && prev.q[f]) { v.q[f] = prev.q[f]; changed = true; } });
-      if (!v.q.district && prev.location) { v.q.district = prev.location.split('؛')[0].replace(/\.$/, ''); changed = true; }
+      if (!v.q.district && prev.address) { v.q.district = prev.address; changed = true; }
       if (changed) { gen(v); save(); renderVisits(); renderPreview(); }
     }
   }
@@ -605,7 +620,7 @@ $('btnNewDay').onclick = () => {
     const prevVisits = cur().visits.filter(v => v.title.trim());
     const copy = prevVisits.length && confirm('تنسخ مشاريع اليوم الحالي (الاسم والموقع والأرقام) عشان تتابعها في اليوم الجديد؟\n(تقدر تحذف اللي مش هتروحه)');
     db.reports[d] = { summary: '', visits: copy ? prevVisits.map(v => v.q.type === 'free'
-        ? { ...emptyVisit(), q: { ...newQ(), type: 'free' }, title: v.title, location: v.location, contacts: v.contacts }
+        ? { ...emptyVisit(), q: { ...newQ(), type: 'free' }, title: v.title, party: v.party, address: v.address, contacts: v.contacts }
         : { ...emptyVisit(), q: { ...newQ(), kind: v.q.kind, company: v.q.company, district: v.q.district, role: v.q.role, name: v.q.name, phone: v.q.phone }, title: v.title })
       : [] };
   }
